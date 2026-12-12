@@ -62,7 +62,7 @@ namespace mo
                 if (param->checkFlags(mo::ParamFlags::kCONTROL))
                 {
                     auto control = dynamic_cast<IControlParam*>(param);
-                    if (control->getTypeInfo().isType<T>())
+                    if (control && control->getTypeInfo().isType<T>())
                     {
                         if (auto typed = dynamic_cast<ITControlParam<T>*>(control))
                         {
@@ -70,6 +70,7 @@ namespace mo
                             if (ct::bp::convertFromPython(obj, value))
                             {
                                 typed->setValue(std::move(value));
+                                return true;
                             }
                         }
                     }

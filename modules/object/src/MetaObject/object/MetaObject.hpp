@@ -205,9 +205,9 @@ namespace std
 {
     MO_EXPORTS ostream& operator<<(std::ostream& os, const std::pair<mo::ISignal*, std::string>& pair);
 
-    MO_EXPORTS ostream& operator<<(std::ostream& os, const std::vector<std::pair<mo::ISignal*, std::string>>& signals);
+    MO_EXPORTS ostream& operator<<(std::ostream& os, const std::vector<std::pair<mo::ISignal*, std::string>>& signal_list);
 
     MO_EXPORTS ostream& operator<<(std::ostream& os, const std::pair<mo::ISlot*, std::string>& pair);
 
-    MO_EXPORTS ostream& operator<<(std::ostream& os, const std::vector<std::pair<mo::ISlot*, std::string>>& slots);
+    MO_EXPORTS ostream& operator<<(std::ostream& os, const std::vector<std::pair<mo::ISlot*, std::string>>& slot_list);
 } // namespace std

@@ -1,5 +1,6 @@
 #include "DataConverter.hpp"
 #include <MetaObject/core/SystemTable.hpp>
+#include <MetaObject/types/file_types.hpp>
 
 #include <cstdint>
 #include <string>
@@ -8,6 +9,52 @@ namespace mo
 {
     namespace python
     {
+        // The file types (ReadFile/WriteFile/ReadDirectory/WriteDirectory)
+        // are boost::filesystem::path subclasses with ct reflection. The
+        // generic reflected converter expects a python object or dict with a
+        // "path" attribute, so a plain python string cannot set or read
+        // them; register a string-based converter for each.
+        template <class T>
+        struct PathParamConverter
+        {
+            PathParamConverter(SystemTable* table)
+            {
+                DataConverterRegistry::instance(table)->registerConverters(
+                    mo::TypeInfo::create<T>(),
+                    [](mo::IControlParam* param, const boost::python::object& obj)
+                    {
+                        if (!param->checkFlags(mo::ParamFlags::kCONTROL))
+                        {
+                            return false;
+                        }
+                        auto typed = dynamic_cast<ITControlParam<T>*>(param);
+                        if (!typed)
+                        {
+                            return false;
+                        }
+                        try
+                        {
+                            typed->setValue(T(boost::python::extract<std::string>(obj)()));
+                            return true;
+                        }
+                        catch (boost::python::error_already_set&)
+                        {
+                            boost::python::handle_exception();
+                            return false;
+                        }
+                    },
+                    [](const mo::IControlParam* param)
+                    {
+                        auto typed = dynamic_cast<const ITControlParam<T>*>(param);
+                        if (typed)
+                        {
+                            return boost::python::object(typed->getValue().string());
+                        }
+                        return boost::python::object();
+                    });
+            }
+        };
+
         // Register converters for the standard POD types. Object param accessors
         // (addParamAccessors) are only added for types present in the
         // DataConverterRegistry, and the metaparams instantiations no longer
@@ -28,6 +75,10 @@ namespace mo
             ParamConverter<float> float_converter(table);
             ParamConverter<double> double_converter(table);
             ParamConverter<std::string> string_converter(table);
+            PathParamConverter<mo::ReadFile> read_file_converter(table);
+            PathParamConverter<mo::ReadDirectory> read_dir_converter(table);
+            PathParamConverter<mo::WriteFile> write_file_converter(table);
+            PathParamConverter<mo::WriteDirectory> write_dir_converter(table);
         }
 
         DataConverterRegistry* DataConverterRegistry::instance()

@@ -11,7 +11,7 @@
 #define MO_QTGUI_EXPORTS
 #endif
 
-#include <qdatetime.h>
+#include <QElapsedTimer>
 #include <qobject.h>
 
 namespace mo
@@ -28,7 +28,7 @@ namespace mo
             {
                 Q_OBJECT
                 IHandler* handler;
-                QTime lastCallTime;
+                QElapsedTimer lastCallTime;
 
               public:
                 SignalProxy(IHandler* handler_);

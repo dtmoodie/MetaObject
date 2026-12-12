@@ -86,9 +86,9 @@ namespace mo
     void TSignalRelay<void(T...), Mutex>::operator()(IAsyncStream& src, U&&... args)
     {
         std::unique_lock<Mutex> lock(m_mtx);
-        auto slots = m_slots;
+        auto slot_list = m_slots;
         lock.unlock();
-        for (auto slot : slots)
+        for (auto slot : slot_list)
         {
             auto dst_stream = slot->getStream();
             if (dst_stream)

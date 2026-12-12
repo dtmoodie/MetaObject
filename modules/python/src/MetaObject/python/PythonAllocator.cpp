@@ -355,11 +355,19 @@ namespace mo
     cv::UMatData* NumpyAllocator::allocate(
         int dims0, const int* sizes, int type, void* data, size_t* step, cv::AccessFlag flags, cv::UMatUsageFlags usageFlags) const
     {
+        // The delegate must be a real (non-this) allocator: this allocator
+        // is the process default, so falling back to the thread default
+        // would recurse into itself.
+        const cv::MatAllocator* base = default_allocator;
+        if (nullptr == base || base == this)
+        {
+            base = cv::Mat::getStdAllocator();
+        }
         if (data != 0)
         {
-            return default_allocator->allocate(dims0, sizes, type, data, step, flags, usageFlags);
+            return base->allocate(dims0, sizes, type, data, step, flags, usageFlags);
         }
-        auto ret = default_allocator->allocate(dims0, sizes, type, data, step, flags, usageFlags);
+        auto ret = base->allocate(dims0, sizes, type, data, step, flags, usageFlags);
         ret->currAllocator = this;
         return ret;
     }

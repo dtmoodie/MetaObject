@@ -222,6 +222,22 @@ namespace mo
         {
         }
 
+        // Flagged inputs (TFSubscriberPtr members) are connections, not
+        // value data; like the other subscriber/publisher members above they
+        // must not be copied through the serializer (params are non-copyable)
+        template <class SERIALIZER,
+                  class DTYPE,
+                  class CTYPE,
+                  uint64_t PARAM_FLAGS,
+                  ct::Flag_t FLAGS,
+                  class METADATA,
+                  ct::index_t I>
+        void serializeParam(SERIALIZER&,
+                            ct::MemberObjectPointer<mo::TFSubscriberPtr<DTYPE, PARAM_FLAGS> CTYPE::*, FLAGS, METADATA>,
+                            ct::Indexer<I>) const
+        {
+        }
+
         template <class SERIALIZER, class DTYPE, class CTYPE, ct::Flag_t FLAGS, class METADATA, ct::index_t I>
         void serializeParam(SERIALIZER&,
                             ct::MemberObjectPointer<mo::TSignal<DTYPE> CTYPE::*, FLAGS, METADATA>,

@@ -427,12 +427,12 @@ namespace mo
     uint32_t TSignalImpl<void(T...)>::numSlots() const
     {
         std::lock_guard<std::recursive_mutex> lock(m_mtx);
-        uint32_t slots = 0;
+        uint32_t slot_count = 0;
         for (const auto& relay : m_typed_relays)
         {
-            slots += relay->numSlots();
+            slot_count += relay->numSlots();
         }
-        return slots;
+        return slot_count;
     }
 } // namespace mo
 #endif // MO_SIGNALS_TSIGNAL_HPP

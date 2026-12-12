@@ -36,6 +36,15 @@ namespace mo
         void setStream(std::shared_ptr<IAsyncStream>);
         void setDeviceStream(std::shared_ptr<IDeviceStream>);
 
+        // The value setters only call the base notify() (which drives the
+        // scheduler's property_change hook that moves a fresh fiber into
+        // the scheduler's work queue) when a value actually changes. A
+        // fiber whose properties all match their defaults (e.g. a
+        // pushWork fiber on a MEDIUM-priority stream) would never trigger
+        // the hook and would stay invisible to the scheduler. Force the
+        // hook unconditionally.
+        void forceNotify();
+
       private:
         PriorityLevels m_priority = MEDIUM;
         uint64_t m_id = 0;

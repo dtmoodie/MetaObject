@@ -388,6 +388,15 @@ namespace mo
 
                 m_default_opencv_allocator = cv::Mat::getStdAllocator();
                 m_default_opencv_gpu_allocator = cv::cuda::GpuMat::defaultAllocator();
+                // Arm the NumpyAllocator delegate immediately: this
+                // allocator is registered as the process default further
+                // below, and it forwards fresh cv::Mat allocations to
+                // default_allocator. That member is nullptr until
+                // libguard.setAllocator(DEFAULT) is called from python, so
+                // any cv::Mat allocation on this thread before that call
+                // (e.g. cv::imread in a pipeline node) would dereference
+                // a null pointer.
+                m_numpy_allocator.default_allocator = m_default_opencv_allocator;
 
                 {
                     using Pool_t = mo::PoolPolicy<cuda::HOST>;

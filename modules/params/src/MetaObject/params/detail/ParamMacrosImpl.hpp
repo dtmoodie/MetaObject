@@ -17,33 +17,34 @@ namespace mo
 }
 
 
-#define ENUM_PARAM_(N, NAME, ...)                                                                                      \
+// NB: the helper names are unique per param (##NAME) and no __COUNTER__ is
+// consumed -- the getPtr/NUM_FIELDS field-index scheme requires that every
+// __COUNTER__ expansion between MO_DERIVE and MO_END emits exactly one getPtr.
+// The visitor-based reflection path (reflect/reflectStatic) is not used at
+// this revision, so the recursive counting into a REFLECT_START terminator
+// (which MO_DERIVE classes do not emit) has been dropped.
+#define ENUM_PARAM_(NAME, ...)                                                                                         \
     template <class V, class... Args, mo::VisitationType FILTER>                                                       \
-    inline void reflectHelper(V& visitor,                                                                              \
-                              mo::VisitationFilter<FILTER> filter,                                                     \
-                              mo::MemberFilter<mo::CONTROL> param,                                                     \
-                              const ct::Indexer<__COUNTER__> cnt,                                                          \
-                              Args&&... args)                                                                          \
+    inline void reflectHelper_##NAME(V& visitor,                                                                       \
+                                     mo::VisitationFilter<FILTER> filter,                                              \
+                                     mo::MemberFilter<mo::CONTROL> param,                                              \
+                                     Args&&... args)                                                                   \
     {                                                                                                                  \
-        visitor(mo::tagData(&NAME), mo::Name(#NAME), mo::tagParam(NAME##_param), cnt, std::forward<Args>(args)...);    \
+        visitor(mo::tagData(&NAME), mo::Name(#NAME), mo::tagParam(NAME##_param), std::forward<Args>(args)...);         \
         if (FILTER == mo::INIT)                                                                                        \
         {                                                                                                              \
             NAME.setValue(ENUM_EXPAND(__VA_ARGS__));                                                                   \
         }                                                                                                              \
-        reflectHelper(visitor, filter, param, --cnt, std::forward<Args>(args)...);                                     \
     }                                                                                                                  \
     template <class V, class... Args, mo::VisitationType FILTER>                                                       \
-    static inline void reflectHelperStatic(V& visitor,                                                                 \
-                                           mo::VisitationFilter<FILTER> filter,                                        \
-                                           mo::MemberFilter<mo::CONTROL> param,                                        \
-                                           const ct::Indexer<__COUNTER__> cnt,                                             \
-                                           Args&&... args)                                                             \
+    static inline void reflectHelperStatic_##NAME(V& visitor,                                                          \
+                                                  mo::VisitationFilter<FILTER> filter,                                 \
+                                                  mo::MemberFilter<mo::CONTROL> param,                                 \
+                                                  Args&&... args)                                                      \
     {                                                                                                                  \
-        visitor(mo::Name(#NAME),                                                                                       \
+        visitor(mo::Name(#NAME),                                                                                        \
                 mo::tagType<typename std::decay<decltype(THIS_CLASS::NAME)>::type>(),                                  \
-                cnt,                                                                                                   \
                 std::forward<Args>(args)...);                                                                          \
-        reflectHelperStatic(visitor, filter, param, --cnt, std::forward<Args>(args)...);                               \
     }
 
 #define TOOLTIP_(NAME, TOOLTIP_, N)                                                                                    \

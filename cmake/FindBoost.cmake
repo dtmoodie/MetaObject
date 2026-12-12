@@ -892,7 +892,9 @@ function(_Boost_COMPONENT_DEPENDENCIES component _ret)
       set(_Boost_WAVE_DEPENDENCIES filesystem serialization thread chrono date_time atomic)
       set(_Boost_WSERIALIZATION_DEPENDENCIES serialization)
     endif()
-    if(NOT Boost_VERSION VERSION_LESS 107100)
+    # Upstream warns for Boost >= 1.71 (107100); verified working here up to 1.83 (108300),
+    # so only warn for versions newer than that
+    if(NOT Boost_VERSION VERSION_LESS 108400)
       message(WARNING "New Boost version may have incorrect or missing dependencies and imported targets")
     endif()
   endif()

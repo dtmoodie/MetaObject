@@ -2,11 +2,14 @@
 #include "Stream.hpp"
 #include <MetaObject/logging/logging.hpp>
 
+#include <MetaObject/thread/FiberProperties.hpp>
 #include <MetaObject/thread/Mutex.hpp>
 #include <boost/fiber/operations.hpp>
+#include <boost/fiber/pooled_fixedsize_stack.hpp>
 
 #include <cuda_runtime_api.h>
 
+#include <memory>
 #include <mutex>
 
 namespace mo
@@ -127,10 +130,19 @@ namespace mo
             MO_ASSERT(!m_impl->m_cb);
             m_impl->m_cb = std::move(cb);
             auto impl = m_impl;
-            boost::fibers::fiber fib([impl]() {
-                impl->synchronize();
-                impl->m_cb();
-            });
+            boost::fibers::pooled_fixedsize_stack stack_alloc(8 * 1024 * 1024);
+            boost::fibers::fiber fib(
+                std::allocator_arg,
+                stack_alloc,
+                [impl]() {
+                    impl->synchronize();
+                    impl->m_cb();
+                });
+            // A raw fiber carries no property change, so the scheduler's
+            // property_change hook (which moves a fresh fiber into the
+            // work queue) would never fire and the fiber would never run.
+            // Force the hook with default properties.
+            fib.properties<mo::FiberProperty>().forceNotify();
             fib.detach();
         }
     } // namespace cuda

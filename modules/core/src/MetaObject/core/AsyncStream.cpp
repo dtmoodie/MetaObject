@@ -15,11 +15,22 @@
 
 #include <boost/fiber/fiber.hpp>
 #include <boost/fiber/operations.hpp>
+#include <boost/fiber/pooled_fixedsize_stack.hpp>
 #include <boost/lexical_cast.hpp>
 #include <boost/thread/tss.hpp>
 
+#include <memory>
+
 namespace mo
 {
+    // The default fiber stack (~64KB) is far too small for the deep call
+    // chains node processing performs (cv::imread -> libjpeg/libpng,
+    // dlib/CUDA stacks), so stream fibers get a pthread-like 8MB
+    // fixed-size stack, recycled through a pool.
+    using StreamStackAllocator = boost::fibers::pooled_fixedsize_stack;
+    // Pthread-like stack size for stream fibers (bytes).
+    const std::size_t StreamStackSize = 8 * 1024 * 1024;
+
     AsyncStream::AsyncStream(AllocatorPtr_t alloc)
     {
         m_thread_id = getThisThreadId();
@@ -51,17 +62,25 @@ namespace mo
 
     void AsyncStream::pushWork(std::function<void(void)>&& work, const PriorityLevels priority)
     {
-        boost::fibers::fiber fiber(std::move(work));
+        StreamStackAllocator stack_alloc(StreamStackSize);
+        boost::fibers::fiber fiber(std::allocator_arg, stack_alloc, std::move(work));
         auto& prop = fiber.properties<FiberProperty>();
         prop.setPriority(priority == NONE ? m_host_priority : priority);
         prop.setStream(this->shared_from_this());
+        // The setters above may not change any value (a MEDIUM-priority
+        // stream with the default work flag), in which case the
+        // property_change hook never fires and the fiber is never moved
+        // into the scheduler's work queue -- it would never run. Force
+        // the hook.
+        prop.forceNotify();
         fiber.detach();
     }
 
     void
     AsyncStream::pushEvent(std::function<void(void)>&& event, const uint64_t event_id, const PriorityLevels priority)
     {
-        boost::fibers::fiber fiber([event]() {
+        StreamStackAllocator stack_alloc(StreamStackSize);
+        boost::fibers::fiber fiber(std::allocator_arg, stack_alloc, [event]() {
             if (boost::this_fiber::properties<FiberProperty>().enabled())
             {
                 event();

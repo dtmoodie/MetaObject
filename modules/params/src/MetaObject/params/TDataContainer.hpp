@@ -86,6 +86,10 @@ namespace mo
         T* ptr();
         using Super_t::ptr;
         std::shared_ptr<T> sharedPtr();
+        // without this the non-const overload above hides the const one
+        // from Super_t, and sharedPtr() cannot be called on a
+        // const TDataContainer (e.g. through TDataContainerConstPtr_t)
+        using Super_t::sharedPtr;
     };
 
     template <class T, bool Const = false>
@@ -238,7 +242,10 @@ namespace mo
     std::shared_ptr<const T> TDataContainerConstBase<T>::sharedPtr() const
     {
         auto owning_ptr = shared_from_this();
-        return std::shared_ptr<const T>(&data, [owning_ptr](T*) {});
+        // The deleter of a shared_ptr<const T> is invoked with a const T*,
+        // so the lambda parameter must be const (this was latent before
+        // the const overload became reachable; see TDataContainerNonConstBase)
+        return std::shared_ptr<const T>(&data, [owning_ptr](const T*) {});
     }
 
     template <class T>

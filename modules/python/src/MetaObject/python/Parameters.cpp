@@ -13,6 +13,7 @@
 #include "Parameters.hpp"
 #include "MetaObject/core/TypeTable.hpp"
 #include "MetaObject/object/IMetaObject.hpp"
+#include "MetaObject/params/IControlParam.hpp"
 #include "MetaObject/params/IParam.hpp"
 #include "MetaObject/params/ISubscriber.hpp"
 #include "MetaObject/python/DataConverter.hpp"
@@ -233,6 +234,12 @@ namespace mo
             .def("getType", &getDataTypeName)
             .def("__repr__", &printParam)
             .add_property("data", &getData, &setData);
+
+        // IMetaObject::getParam returns IControlParam*; without a registered
+        // class boost.python cannot wrap the returned pointer
+        boost::python::class_<IControlParam, IControlParam*, boost::python::bases<IParam>, boost::noncopyable>(
+            "IControlParam", boost::python::no_init);
+        boost::python::implicitly_convertible<IControlParam*, IParam*>();
 
         boost::python::class_<std::vector<IParam*>> iparam_vec("IParamVec", boost::python::no_init);
         iparam_vec.def(boost::python::vector_indexing_suite<std::vector<IParam*>>());

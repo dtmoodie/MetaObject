@@ -35,7 +35,6 @@ macro(metaobject_declare_plugin tgt)
     # the derived flag, and the compiler takes the last -std.
     set_target_properties(${tgt} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 
-    TARGET_INCLUDE_DIRECTORIES(${tgt} PUBLIC ${CMAKE_CURRENT_LIST_DIR}/src)
     target_include_directories(${tgt}
         PUBLIC
             $<BUILD_INTERFACE:${CMAKE_CURRENT_LIST_DIR}/src/>

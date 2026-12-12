@@ -55,6 +55,15 @@ namespace mo
         return Data<T>(data);
     }
 
+    // Tag for the control param object backing an ENUM_PARAM (params-module
+    // ENUM_PARAM_ visitor calls); tagParam was dropped in the param-module
+    // refactor but is still referenced by ParamMacrosImpl.hpp
+    template <class T>
+    Param<T> tagParam(T& param)
+    {
+        return Param<T>(&param);
+    }
+
     template <class T>
     using Slot = NamedType<T, ISlot>;
 
@@ -118,6 +127,7 @@ namespace mo
 #define MO_DERIVE(TYPE, ...)                                                                                           \
     static constexpr const ct::index_t REFLECT_COUNT_BEGIN = __COUNTER__ + 1;                                          \
     using DataType = TYPE;                                                                                             \
+    using THIS_CLASS = TYPE; /* matches MO_BEGIN_1/MO_ABSTRACT_; needed by ENUM_PARAM_'s reflectHelperStatic */        \
     using BaseTypes = ct::VariadicTypedef<__VA_ARGS__>;                                                                \
     using ParentClass = ct::VariadicTypedef<__VA_ARGS__>;                                                              \
     static rcc::shared_ptr<DataType> create();

@@ -3,9 +3,11 @@
 #include "../StructTraits.hpp"
 
 #include <MetaObject/logging/logging.hpp>
+#include <MetaObject/params/IDataContainer.hpp>
 
 //#include <ce/shared_ptr.hpp>
 #include <memory>
+#include <type_traits>
 
 namespace mo
 {
@@ -211,6 +213,33 @@ namespace mo
         }
     };
 
+    // Type-erased data container (the SubscriberAny inputs): the static
+    // type carries no data to reflect, so delegate serialization to the
+    // container's own virtual save(), which dispatches on the actual data
+    // type. Loading is impossible (the static data type is unknown),
+    // mirroring the no-op load of the const shared_ptr above.
+    template <>
+    struct TTraits<std::shared_ptr<const IDataContainer>, 4> : virtual StructBase<std::shared_ptr<const IDataContainer>>
+    {
+        void load(ILoadVisitor&, void*, const std::string&, size_t) const override
+        {
+        }
+
+        void save(ISaveVisitor& visitor, const void* inst, const std::string&, size_t cnt) const override
+        {
+            MO_ASSERT_EQ(cnt, 1);
+            auto val = this->ptr(inst);
+            if (*val)
+            {
+                (*val)->save(visitor);
+            }
+        }
+
+        void visit(StaticVisitor&, const std::string&) const override
+        {
+        }
+    };
+
     template <class T>
     struct TTraits<T*, 3> : virtual StructBase<T*>
     {
@@ -223,17 +252,42 @@ namespace mo
             if (id != 0)
             {
                 auto ptr = visitor.getPointer<T>(id);
-                if (!ptr)
-                {
-                    *m_ptr = new T();
-                    visitor(*m_ptr, "data");
-                    visitor.setSerializedPointer(*m_ptr, id);
-                }
-                else
-                {
-                    *m_ptr = ptr;
-                }
+                loadPointee(visitor, m_ptr, ptr, id, std::is_const<T>{});
             }
+        }
+
+      private:
+        // non-const pointees: construct and load the pointee data (the
+        // original behavior). Tag dispatch (rather than SFINAE on a
+        // deducible parameter) keeps the two overloads distinct and
+        // ensures only the selected branch is instantiated -- for a const
+        // pointee the dead branch would call the visitor with a const
+        // object and fail to compile.
+        void loadPointee(ILoadVisitor& visitor, T** m_ptr, T* ptr, size_t id, std::false_type) const
+        {
+            if (!ptr)
+            {
+                *m_ptr = new T();
+                visitor(*m_ptr, "data");
+                visitor.setSerializedPointer(*m_ptr, id);
+            }
+            else
+            {
+                *m_ptr = ptr;
+            }
+        }
+
+        // const pointees cannot be constructed or loaded through the
+        // visitor (loadTrait/setSerializedPointer take non-const void*),
+        // so just resolve the pointer id -- the id is still read above so
+        // the stream stays in sync. Mirrors
+        // TTraits<std::shared_ptr<const T>>::load, which is a no-op for
+        // const pointees. These are non-owning reference pointers (e.g.
+        // aq::Classification::cat), which are not meant to be
+        // deserialized as data.
+        void loadPointee(ILoadVisitor&, T** m_ptr, T* ptr, size_t, std::true_type) const
+        {
+            *m_ptr = ptr;
         }
 
         void save(ISaveVisitor& visitor, const void* inst, const std::string&, size_t cnt) const override

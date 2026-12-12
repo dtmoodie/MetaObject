@@ -47,8 +47,61 @@ struct input_parametered_object : public MetaObject
     MO_END;
 };
 
+// Regression object for the ENUM_PARAM macro: after the params refactor the
+// new ct::Reflect-driven initParam path only sees params that emit a getPtr
+// entry, and ENUM_PARAM emitted none (its visitor-based reflectHelper was
+// dead code). Result: the enum param was never registered (getParam(name) ==
+// nullptr) and its value list was never populated, so
+// EnumParam::getValue() threw std::range_error on first use.
+struct enum_parametered_object : public MetaObject
+{
+    enum TestOptions
+    {
+        option_a = 0,
+        option_b,
+        option_c
+    };
+
+    MO_BEGIN(enum_parametered_object)
+    PARAM(int, plain_param, 5)
+    ENUM_PARAM(test_enum, option_a, option_b, option_c)
+    MO_END;
+};
+
 MO_REGISTER_OBJECT(input_parametered_object)
 MO_REGISTER_OBJECT(output_parametered_object)
+MO_REGISTER_OBJECT(enum_parametered_object)
+
+TEST(object, enum_param_registered)
+{
+    auto inst = enum_parametered_object::create();
+    ASSERT_NE(inst, nullptr);
+    // Pre-fix: the param was never registered with the object.
+    auto param = inst->getParam("test_enum");
+    ASSERT_NE(param, nullptr);
+}
+
+TEST(object, enum_param_initialized)
+{
+    auto inst = enum_parametered_object::create();
+    ASSERT_NE(inst, nullptr);
+    // Pre-fix: the INIT reflection never ran setValue(), the value list was
+    // empty and getValue() threw std::range_error.
+    ASSERT_NO_THROW(inst->test_enum.getValue());
+    ASSERT_EQ(inst->test_enum.getValue(), enum_parametered_object::option_a);
+    ASSERT_EQ(inst->test_enum.getEnum(), std::string("option_a"));
+    // The INIT pass also applied the plain param default alongside.
+    ASSERT_EQ(inst->plain_param, 5);
+}
+
+TEST(object, enum_param_selection)
+{
+    auto inst = enum_parametered_object::create();
+    ASSERT_NE(inst, nullptr);
+    inst->test_enum.current_selection = 1;
+    ASSERT_EQ(inst->test_enum.getValue(), enum_parametered_object::option_b);
+    ASSERT_EQ(inst->test_enum.getEnum(), std::string("option_b"));
+}
 
 TEST(object, input_parameter_manual)
 {

@@ -28,6 +28,31 @@ namespace mo
         using type = T;
     };
 
+    namespace detail
+    {
+        // ObjectConstructor::createShared() and setSingleton() callers
+        // produce std::shared_ptr. When SharedPtrType<T> is
+        // rcc::shared_ptr<T> (T is an IObject), wrap the live object in an
+        // rcc::shared_ptr instead -- the same wrapping TYPE::create() does
+        // in MO_REGISTER_OBJECT. rcc::shared_ptr has no conversion from
+        // std::shared_ptr, so the wrap must happen here.
+        template <class T>
+        rcc::shared_ptr<T> toSharedPtrType(rcc::shared_ptr<T> ptr, std::true_type /*T is IObject*/)
+        {
+            return ptr;
+        }
+        template <class T>
+        rcc::shared_ptr<T> toSharedPtrType(std::shared_ptr<T> ptr, std::true_type /*T is IObject*/)
+        {
+            return rcc::shared_ptr<T>(*ptr);
+        }
+        template <class T>
+        std::shared_ptr<T> toSharedPtrType(std::shared_ptr<T> ptr, std::false_type /*T is not IObject*/)
+        {
+            return ptr;
+        }
+    } // namespace detail
+
     // interface to object table, not table of IObjects
     struct IObjectTable
     {
@@ -91,7 +116,7 @@ namespace mo
         if (!container)
         {
             ObjectConstructor<U> constructor;
-            output = constructor.createShared();
+            output = detail::toSharedPtrType<T>(constructor.createShared(), std::is_base_of<IObject, T>());
             std::unique_ptr<IObjectContainer> owning(new TObjectContainer<T>(output));
             container = owning.get();
             setObjectContainer(tinfo, std::move(owning));
@@ -139,7 +164,8 @@ namespace mo
     void IObjectTable::setObject(PTR&& obj)
     {
         using T = typename TypeFromSharedPtr<PTR>::type;
-        std::unique_ptr<IObjectContainer> container(new TObjectContainer<T>(std::move(obj)));
+        std::unique_ptr<IObjectContainer> container(
+            new TObjectContainer<T>(detail::toSharedPtrType<T>(std::move(obj), std::is_base_of<IObject, T>())));
         setObjectContainer(mo::TypeInfo::create<T>(), std::move(container));
     }
 } // namespace mo

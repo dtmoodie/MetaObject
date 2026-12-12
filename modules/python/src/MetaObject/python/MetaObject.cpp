@@ -8,6 +8,7 @@
 #include "MetaObject/python/DataConverter.hpp"
 
 #include "PythonSetup.hpp"
+#include "SlotInvoker.hpp"
 
 #include "rcc_ptr.hpp"
 #include <RuntimeObjectSystem/IObjectInfo.h>
@@ -105,6 +106,17 @@ namespace mo
 
             bpobj.def("getStream", &IMetaObject::getStream);
             bpobj.def("setStream", &IMetaObject::setStream);
+
+            // Invoke a declared MO_SLOT by name. Only zero-argument void slots
+            // are addressable this way (e.g. FaceDatabase.saveUnknownFaces);
+            // the lookup is by exact name + void() signature.
+            bpobj.def(
+                "callSlot",
+                [](IMetaObject& obj, const std::string& name)
+                {
+                    mo::python::SlotInvoker<IMetaObject, void()>::invoke(name, obj);
+                },
+                (boost::python::arg("name")));
 
             boost::python::class_<IObjectConstructor, IObjectConstructor*, boost::noncopyable> ctrobj(
                 "IObjectConstructor", boost::python::no_init);

@@ -11,6 +11,8 @@
 #include <ct/type_traits.hpp>
 
 #include <sstream>
+#include <type_traits>
+#include <vector>
 
 namespace mo
 {
@@ -111,8 +113,22 @@ namespace mo
         visitValue<T>(visitor, idx);
     }
 
+    // ct now reflects std::vector (ct/types/vector.hpp); without the exclusion
+    // below this stage would compete with the container stage in
+    // visitor_traits/vector.hpp, and partial ordering cannot decide between
+    // candidates whose enable_if positions differ (ambiguous instantiation).
+    // Vectors are serialized through the container stage.
     template <class T>
-    struct TTraits<T, 4, ct::EnableIfReflected<T>> : public StructBase<T>
+    struct IsStdVector : std::false_type
+    {
+    };
+    template <class T, class A>
+    struct IsStdVector<std::vector<T, A>> : std::true_type
+    {
+    };
+
+    template <class T>
+    struct TTraits<T, 4, ct::EnableIf<ct::IsReflected<T>::value && !IsStdVector<T>::value>> : public StructBase<T>
     {
         TTraits()
         {

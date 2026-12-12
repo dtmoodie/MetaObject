@@ -11,13 +11,22 @@
 
 #include <boost/fiber/fiber.hpp>
 #include <boost/fiber/operations.hpp>
+#include <boost/fiber/pooled_fixedsize_stack.hpp>
 
 #include <cuda_runtime_api.h>
+
+#include <memory>
 
 namespace mo
 {
     namespace cuda
     {
+        // Pthread-like 8MB fiber stacks (the ~64KB default is too small
+        // for the deep call chains node processing performs); see
+        // mo::AsyncStream.
+        using StreamStackAllocator = boost::fibers::pooled_fixedsize_stack;
+        const std::size_t StreamStackSize = 8 * 1024 * 1024;
+
         AsyncStream::AsyncStream(Stream stream, DeviceAllocator::Ptr_t allocator, Allocator::Ptr_t host_alloc)
             : mo::AsyncStream(std::move(host_alloc))
             , m_stream(std::move(stream))
@@ -31,17 +40,25 @@ namespace mo
 
         void AsyncStream::pushWork(std::function<void(void)>&& work, PriorityLevels priority)
         {
-            boost::fibers::fiber fiber(std::move(work));
+            StreamStackAllocator stack_alloc(StreamStackSize);
+            boost::fibers::fiber fiber(std::allocator_arg, stack_alloc, std::move(work));
             auto& prop = fiber.properties<FiberProperty>();
             prop.setPriority(priority == NONE ? hostPriority() : priority);
             prop.setStream(this->shared_from_this());
             prop.setDeviceStream(std::dynamic_pointer_cast<IDeviceStream>(shared_from_this()));
+            // The setters above may not change any value (a MEDIUM-
+            // priority stream with the default work flag), in which case
+            // the property_change hook never fires and the fiber is never
+            // moved into the scheduler's work queue -- it would never
+            // run. Force the hook.
+            prop.forceNotify();
             fiber.detach();
         }
 
         void AsyncStream::pushEvent(std::function<void(void)>&& event, uint64_t event_id, PriorityLevels priority)
         {
-            boost::fibers::fiber fiber([event]() {
+            StreamStackAllocator stack_alloc(StreamStackSize);
+            boost::fibers::fiber fiber(std::allocator_arg, stack_alloc, [event]() {
                 if (boost::this_fiber::properties<FiberProperty>().enabled())
                 {
                     event();

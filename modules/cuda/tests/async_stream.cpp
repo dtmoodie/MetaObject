@@ -93,6 +93,83 @@ TEST(cuda_stream, launch)
     ASSERT_EQ(callback_invoked, true);
 }
 
+// Regression: cuda::AsyncStream::pushWork had the same fiber-orphaning
+// defect as the core stream (fresh fiber properties change nothing -> no
+// property_change hook -> the work fiber never reached a scheduler queue).
+TEST(cuda_stream, push_work_default_properties)
+{
+    size_t free_bytes = 0, total_bytes = 0;
+    if (0 != cudaMemGetInfo(&free_bytes, &total_bytes) || free_bytes < size_t(1024) * 1024 * 1024)
+    {
+        GTEST_SKIP() << "insufficient free GPU memory";
+    }
+
+    auto stream = mo::IAsyncStream::create();
+    auto typed = std::dynamic_pointer_cast<mo::cuda::AsyncStream>(stream);
+    ASSERT_NE(typed, nullptr);
+
+    bool work_complete = false;
+    stream->pushWork([&work_complete]() { work_complete = true; });
+    stream->synchronize();
+    ASSERT_EQ(work_complete, true);
+}
+
+// Consumes ~1 MiB of stack per level without being inlined away.
+__attribute__((noinline)) size_t deep_stack_frame(size_t depth)
+{
+    volatile char frame[1024 * 1024];
+    frame[0] = static_cast<char>(depth);
+    if (depth > 0)
+    {
+        return deep_stack_frame(depth - 1) + 1;
+    }
+    return 1;
+}
+
+// Regression: cuda stream fibers ran on the ~64 KiB default fiber stack;
+// they now get 8 MiB pooled fixed-size stacks (see core AsyncStream).
+TEST(cuda_stream, push_event_deep_stack)
+{
+    size_t free_bytes = 0, total_bytes = 0;
+    if (0 != cudaMemGetInfo(&free_bytes, &total_bytes) || free_bytes < size_t(1024) * 1024 * 1024)
+    {
+        GTEST_SKIP() << "insufficient free GPU memory";
+    }
+
+    auto stream = mo::IAsyncStream::create();
+    auto typed = std::dynamic_pointer_cast<mo::cuda::AsyncStream>(stream);
+    ASSERT_NE(typed, nullptr);
+
+    size_t result = 0;
+    stream->pushEvent([&result]() { result = deep_stack_frame(6); }, 0x4242);
+    stream->synchronize();
+    ASSERT_EQ(result, 7u);
+}
+
+// Regression: Event::setCallback fibers were created with forceNotify too;
+// the callback must actually run once the event completes.
+TEST(cuda_stream, event_callback)
+{
+    size_t free_bytes = 0, total_bytes = 0;
+    if (0 != cudaMemGetInfo(&free_bytes, &total_bytes) || free_bytes < size_t(1024) * 1024 * 1024)
+    {
+        GTEST_SKIP() << "insufficient free GPU memory";
+    }
+
+    mo::cuda::Stream stream;
+    mo::ObjectPool<CUevent_st> event_pool(2);
+    mo::cuda::Event ev(&event_pool);
+
+    volatile bool callback_invoked = false;
+    ev.setCallback([&callback_invoked]() { callback_invoked = true; });
+    ev.record(stream);
+
+    // Event::synchronize yields the fiber until the event completes, which
+    // lets the callback fiber (dispatched by the scheduler) run.
+    ASSERT_TRUE(ev.synchronize());
+    ASSERT_EQ(callback_invoked, true);
+}
+
 TEST(cuda_stream, async_copy)
 {
     const size_t num_elems = 10000;

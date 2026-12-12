@@ -96,6 +96,11 @@ namespace mo
         m_stream = std::move(stream);
     }
 
+    void FiberProperty::forceNotify()
+    {
+        notify();
+    }
+
     void FiberProperty::setDeviceStream(std::shared_ptr<IDeviceStream> stream)
     {
         m_device_stream = std::move(stream);
