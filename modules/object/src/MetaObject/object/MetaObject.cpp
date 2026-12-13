@@ -105,6 +105,26 @@ namespace mo
         return count;
     }
 
+    namespace
+    {
+        // fmt 9+ disallows formatting non-void pointers (the list elements
+        // are ISignal*/ISlot*), so render the list as a string for logging.
+        template <typename ObjPtr>
+        std::string formatNamePtrList(const std::vector<std::pair<ObjPtr, std::string>>& list)
+        {
+            std::ostringstream oss;
+            for (size_t i = 0; i < list.size(); ++i)
+            {
+                if (i)
+                {
+                    oss << ", ";
+                }
+                oss << list[i].second << " (" << fmt::ptr(list[i].first) << ")";
+            }
+            return oss.str();
+        }
+    } // namespace
+
     bool IMetaObject::connect(IMetaObject& sender,
                               const std::string& signal_name,
                               IMetaObject& receiver,
@@ -119,7 +139,7 @@ namespace mo
                    signal_name,
                    signature.name(),
                    sender.GetTypeName(),
-                   sender.getSignals());
+                   formatNamePtrList(sender.getSignals()));
             return false;
         }
         auto slot = receiver.getSlot(slot_name, signature);
@@ -130,7 +150,7 @@ namespace mo
                    slot_name,
                    signature.name(),
                    receiver.GetTypeName(),
-                   receiver.getSlots());
+                   formatNamePtrList(receiver.getSlots()));
             return false;
         }
         auto connection = slot->connect(*signal);
@@ -257,7 +277,7 @@ namespace mo
                            connection.signal_name,
                            connection.signature.name(),
                            this->GetTypeName(),
-                           this->getSignals());
+                           formatNamePtrList(this->getSignals()));
                 }
                 if (slot == nullptr)
                 {
@@ -278,7 +298,7 @@ namespace mo
                                    connection.slot_name,
                                    connection.signature.name(),
                                    obj->GetTypeName(),
-                                   obj->getSlots());
+                                   formatNamePtrList(obj->getSlots()));
                         }
                     }
                     else

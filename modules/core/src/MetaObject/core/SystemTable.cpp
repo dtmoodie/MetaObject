@@ -3,6 +3,8 @@
 #include "SystemTable.hpp"
 #include "MetaObject/logging/logging.hpp"
 
+#include <spdlog/sinks/stdout_sinks.h>
+
 #include <MetaObject/thread/FiberScheduler.hpp>
 #include <MetaObject/thread/ThreadPool.hpp>
 
@@ -123,7 +125,10 @@ const std::shared_ptr<spdlog::logger>& SystemTable::getDefaultLogger()
         auto logger = getLoggerRegistry(*this).get("default");
         if (!logger)
         {
-            logger = getLoggerRegistry(*this).create("default", spdlog::sinks::stdout_sink_mt::instance());
+            // spdlog 1.x: registry::create(name, sink) and the sink
+            // singletons are gone; construct the logger and register it.
+            logger = std::make_shared<spdlog::logger>("default", std::make_shared<spdlog::sinks::stdout_sink_mt>());
+            getLoggerRegistry(*this).register_logger(logger);
         }
         m_logger = logger;
     }

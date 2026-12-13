@@ -20,6 +20,8 @@ https://github.com/dtmoodie/MetaObject
 #include "MetaObject/types.hpp"
 #include <boost/filesystem/path.hpp>
 #include <ct/reflect.hpp>
+#include <spdlog/fmt/ostr.h>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -44,6 +46,28 @@ namespace mo
     {
         WriteDirectory(const std::string& str = "");
     };
+
+    // Streamed as the underlying path string; fmt 9+ (spdlog 1.x) requires
+    // opt-in via the ostream_formatter specializations below.
+    inline std::ostream& operator<<(std::ostream& os, const ReadFile& p)
+    {
+        return os << p.string();
+    }
+
+    inline std::ostream& operator<<(std::ostream& os, const ReadDirectory& p)
+    {
+        return os << p.string();
+    }
+
+    inline std::ostream& operator<<(std::ostream& os, const WriteFile& p)
+    {
+        return os << p.string();
+    }
+
+    inline std::ostream& operator<<(std::ostream& os, const WriteDirectory& p)
+    {
+        return os << p.string();
+    }
 
     struct MO_EXPORTS EnumParam
     {
@@ -96,3 +120,29 @@ namespace ct
         REFLECT_INTERNAL_END;
     };
 } // namespace ct
+
+namespace fmt
+{
+    // fmt 9+ (spdlog 1.x) no longer formats types with an ostream
+    // operator<< implicitly; opt in, streamed through the std::operator<<
+    // specializations above.
+    template <>
+    struct formatter<mo::ReadFile> : ostream_formatter
+    {
+    };
+
+    template <>
+    struct formatter<mo::ReadDirectory> : ostream_formatter
+    {
+    };
+
+    template <>
+    struct formatter<mo::WriteFile> : ostream_formatter
+    {
+    };
+
+    template <>
+    struct formatter<mo::WriteDirectory> : ostream_formatter
+    {
+    };
+} // namespace fmt

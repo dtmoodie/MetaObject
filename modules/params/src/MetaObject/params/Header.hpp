@@ -41,6 +41,8 @@ namespace mo
         bool operator>(const Header& other) const;
         bool operator<(const Header& other) const;
     };
+
+    MO_EXPORTS std::ostream& operator<<(std::ostream& os, const Header& header);
 } // namespace mo
 
 namespace ct

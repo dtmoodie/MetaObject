@@ -71,14 +71,16 @@ function(metaobject_declare_module)
             ${CMAKE_BINARY_DIR}/include/MetaObject/${metaobject_declare_module_NAME}/${metaobject_declare_module_NAME}_pch.hpp @ONLY)
     endif()
 
-    # When spdlog is built in-tree (vendored), the generate-time export
-    # validation rejects a consumer target that links an in-tree target
-    # which is not part of the same export set, so include it in both the
-    # build-tree export and the install export set.
+    # When a dependency (spdlog, cereal) is built in-tree (vendored), the
+    # generate-time export validation rejects a consumer target that links an
+    # in-tree target which is not part of the same export set, so include it
+    # in both the build-tree export and the install export set.
+    set(_mo_module_export_targets metaobject_${metaobject_declare_module_NAME})
     if(TARGET spdlog)
-        set(_mo_module_export_targets metaobject_${metaobject_declare_module_NAME} spdlog)
-    else()
-        set(_mo_module_export_targets metaobject_${metaobject_declare_module_NAME})
+        list(APPEND _mo_module_export_targets spdlog)
+    endif()
+    if(TARGET cereal)
+        list(APPEND _mo_module_export_targets cereal)
     endif()
     export(TARGETS ${_mo_module_export_targets}
         FILE "${PROJECT_BINARY_DIR}/MetaObjectTargets-${metaobject_declare_module_NAME}.cmake"

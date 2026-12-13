@@ -1,6 +1,8 @@
 #include "Header.hpp"
 #include <ct/reflect_traits.hpp>
 
+#include <sstream>
+
 namespace mo
 {
     bool SourceId::operator==(const SourceId& other) const
@@ -74,6 +76,25 @@ namespace mo
             return *timestamp < *other.timestamp;
         }
         return frame_number < other.frame_number;
+    }
+
+    std::ostream& operator<<(std::ostream& os, const Header& header)
+    {
+        os << "[";
+        if (header.timestamp)
+        {
+            os << header.timestamp.get();
+        }
+        else
+        {
+            os << "no timestamp";
+        }
+        os << " @ frame " << uint64_t(header.frame_number);
+        if (header.source_id.id)
+        {
+            os << " (source " << header.source_id.id << ")";
+        }
+        return os << "]";
     }
 
     static_assert(ct::IsReflected<Header>::value, "");

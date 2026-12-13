@@ -75,4 +75,7 @@ namespace mo
             connection_map[source][dest] = type;
         }
     }
-}
+} // namespace mo
+
+// std::operator<< for mo::BufferFlags / mo::UpdateFlags are defined inline in
+// MetaObject/core/detail/Enums.hpp.

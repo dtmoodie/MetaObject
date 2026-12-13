@@ -16,6 +16,14 @@
 namespace fmt
 {
     std::string to_string(cudaError err);
+
+    // fmt 9+ (spdlog 1.x) no longer formats types with an ostream
+    // operator<< implicitly; opt in for cudaError, streamed via the
+    // std::operator<< below (the cudaGetErrorString text, as before).
+    template <>
+    struct formatter<cudaError> : ostream_formatter
+    {
+    };
 }
 
 namespace std

@@ -6,6 +6,7 @@
 #include <ct/reflect/MemberObjectPointer.hpp>
 
 #include <bitset>
+#include <ostream>
 #include <string>
 namespace mo
 {
@@ -81,5 +82,19 @@ namespace std
     {
         using type = ct::Flag_t;
     };
+
+    // fmt 9+ (bundled with spdlog 1.x) no longer formats these implicitly;
+    // the opt-in fmt::ostream_formatter specializations in
+    // MetaObject/logging/logging.hpp stream through these. (Inline so the
+    // definitions are available to every module that logs these types.)
+    inline ostream& operator<<(ostream& os, mo::BufferFlags v)
+    {
+        return os << static_cast<int>(v);
+    }
+
+    inline ostream& operator<<(ostream& os, mo::UpdateFlags v)
+    {
+        return os << static_cast<int>(v);
+    }
 } // namespace std
 #endif // MO_CORE_ENUMS_HPP

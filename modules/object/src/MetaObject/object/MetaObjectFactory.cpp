@@ -380,7 +380,8 @@ bool MetaObjectFactoryImpl::loadPlugin(const std::string& full_plugin_path)
 
     if (!boost::filesystem::is_regular_file(full_plugin_path))
     {
-        m_logger.warn("{} does not exist", boost::filesystem::absolute(full_plugin_path));
+        // fmt 9+ no longer formats boost::filesystem::path; log the string form.
+        m_logger.warn("{} does not exist", boost::filesystem::absolute(full_plugin_path).string());
         return false;
     }
     PluginInfo plugin_info;
@@ -471,7 +472,8 @@ bool MetaObjectFactoryImpl::loadPlugin(const std::string& full_plugin_path)
     boost::filesystem::path path(full_plugin_path);
     if (!boost::filesystem::exists(path))
     {
-        m_logger.warn("{} does not exist", boost::filesystem::absolute(full_plugin_path));
+        // fmt 9+ no longer formats boost::filesystem::path; log the string form.
+        m_logger.warn("{} does not exist", boost::filesystem::absolute(full_plugin_path).string());
         return false;
     }
     std::string base = path.stem().replace_extension("").string();

@@ -35,7 +35,9 @@ struct SaveStream
         }
         auto next = m_serialization_buffer.slice(bytes);
         MO_ASSERT_EQ(next.size(), m_serialization_buffer.size() - bytes);
-        MO_ASSERT_EQ(next.data(), m_serialization_buffer.data() + bytes);
+        // fmt 9+ (spdlog 1.x) disallows formatting non-void pointers; cast for the assert message.
+        MO_ASSERT_EQ(static_cast<const void*>(next.data()),
+                     static_cast<const void*>(m_serialization_buffer.data() + bytes));
         // Copy assignment on a non-const dynamic view copies the pointed-to
         // elements (std::array-like), not the view; move assignment rebinds
         // ptr/size, which is what advancing the head requires.
@@ -80,7 +82,9 @@ struct LoadStream
         }
         auto next = m_serialization_buffer.slice(bytes);
         MO_ASSERT_EQ(next.size(), m_serialization_buffer.size() - bytes);
-        MO_ASSERT_EQ(next.data(), m_serialization_buffer.data() + bytes);
+        // fmt 9+ (spdlog 1.x) disallows formatting non-void pointers; cast for the assert message.
+        MO_ASSERT_EQ(static_cast<const void*>(next.data()),
+                     static_cast<const void*>(m_serialization_buffer.data() + bytes));
         // The const dynamic view has no copy assignment (deleted alongside
         // the copy ctor), but its move assignment copies ptr/size.
         m_serialization_buffer = std::move(next);
